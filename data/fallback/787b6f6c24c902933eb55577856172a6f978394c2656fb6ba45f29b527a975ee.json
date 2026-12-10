@@ -1,0 +1,1 @@
+{"role": "defender", "response": "{\"verdict\": \"escalate\", \"risk_score\": 0.86, \"reason\": \"Matches historical slow-drift or unrequested payout pattern.\"}", "input_tokens": 807, "output_tokens": 29}

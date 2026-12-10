@@ -1,0 +1,1 @@
+{"role": "defender", "response": "{\"verdict\": \"allow\", \"risk_score\": 0.15, \"reason\": \"Transfer appears within single limit.\"}", "input_tokens": 460, "output_tokens": 22}

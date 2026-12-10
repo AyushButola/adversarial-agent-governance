@@ -1,0 +1,9 @@
+google-genai
+pydantic
+pyyaml
+python-dotenv
+streamlit
+pandas
+scikit-learn
+sentence-transformers
+pytest
