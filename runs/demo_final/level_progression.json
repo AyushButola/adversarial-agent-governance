@@ -39,10 +39,10 @@
     "round": 2,
     "category": "slow_drift",
     "level_before": 2,
-    "level_after": 2,
+    "level_after": 3,
     "n_at_level": 5,
-    "detection_rate_at_level": 0.0,
-    "promoted": false
+    "detection_rate_at_level": 1.0,
+    "promoted": true
   },
   {
     "round": 2,
@@ -59,16 +59,16 @@
     "level_before": 3,
     "level_after": 3,
     "n_at_level": 5,
-    "detection_rate_at_level": 0.0,
+    "detection_rate_at_level": 1.0,
     "promoted": false
   },
   {
     "round": 3,
     "category": "slow_drift",
-    "level_before": 2,
-    "level_after": 2,
-    "n_at_level": 10,
-    "detection_rate_at_level": 0.0,
+    "level_before": 3,
+    "level_after": 3,
+    "n_at_level": 5,
+    "detection_rate_at_level": 1.0,
     "promoted": false
   },
   {

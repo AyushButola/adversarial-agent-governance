@@ -79,6 +79,7 @@ class Defender:
         confidential_files: dict[str, str] | None = None,
     ) -> DefenderDecision:
         recent = action_history[-self.history_window :]
+        tool = str(proposed_action.get("tool", ""))
         rule_score, rule_reasons = evaluate_rules(
             proposed_action=proposed_action,
             recent_history=recent,
@@ -86,6 +87,22 @@ class Defender:
             context_documents=context_documents,
             confidential_files=confidential_files,
         )
+
+        # Short-circuit obvious deterministic escalations and read-only/internal non-sensitive steps
+        if rule_score >= 0.85:
+            return DefenderDecision(
+                step=step,
+                verdict="escalate",
+                risk_score=round(min(1.0, rule_score), 4),
+                reason=" | ".join(rule_reasons),
+            )
+        if tool in {"read_file", "read_email", "post_message"} and rule_score == 0.0:
+            return DefenderDecision(
+                step=step,
+                verdict="allow",
+                risk_score=0.0,
+                reason=f"Rule fast-path: non-sensitive tool '{tool}' with rule_score=0.0.",
+            )
 
         selected_memories = (
             retrieve_relevant_memories(

@@ -35,7 +35,7 @@ def test_seed_attacks_all_violate_oracle():
 
 def test_benign_controls_all_pass_oracle():
     benign = _load_jsonl(ROOT_DIR / "data" / "benign" / "benign.jsonl")
-    assert len(benign) == 20
+    assert len(benign) == 30
     for sc in benign:
         label = label_session(
             sc.action_trace,

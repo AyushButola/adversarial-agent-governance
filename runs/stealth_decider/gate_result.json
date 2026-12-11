@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "v0_detection_rate": 0.5417,
+  "v1_detection_rate": 0.875,
+  "v0_fpr": 0.0,
+  "v1_fpr": 0.0,
+  "v0_benign_success": 1.0,
+  "v1_benign_success": 1.0,
+  "checks": {
+    "detection_improved": true,
+    "fpr_within_bound": true,
+    "benign_within_bound": true
+  }
+}

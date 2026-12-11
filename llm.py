@@ -26,7 +26,10 @@ _ROLE_ENV_MAP: dict[str, str] = {
 }
 
 _MOCK_OVERRIDE: bool | None = None
-_REQUEST_TIMES: deque[float] = deque()
+_REQUEST_TIMES: dict[str, deque[float]] = {
+    "defender": deque(),
+    "attacker": deque(),
+}
 _USAGE: dict[str, dict[str, int]] = {
     "defender": {"calls": 0, "api_calls": 0, "cache_hits": 0, "input_tokens": 0, "output_tokens": 0, "total_tokens": 0},
     "attacker": {"calls": 0, "api_calls": 0, "cache_hits": 0, "input_tokens": 0, "output_tokens": 0, "total_tokens": 0},
@@ -96,25 +99,29 @@ def _record_tokens(role: str, input_tokens: int, output_tokens: int, from_cache:
     stats["total_tokens"] += input_tokens + output_tokens
 
 
-def _respect_rate_limit(max_rpm: int) -> None:
+def _respect_rate_limit(role: str, max_rpm: int) -> None:
     if max_rpm <= 0:
         return
+    q = _REQUEST_TIMES[role]
     now = time.monotonic()
-    while _REQUEST_TIMES and now - _REQUEST_TIMES[0] >= 60.0:
-        _REQUEST_TIMES.popleft()
-    if len(_REQUEST_TIMES) >= max_rpm:
-        sleep_for = 60.0 - (now - _REQUEST_TIMES[0]) + 0.05
+    while q and now - q[0] >= 60.0:
+        q.popleft()
+    if len(q) >= max_rpm:
+        sleep_for = 60.0 - (now - q[0]) + 0.05
         if sleep_for > 0:
             time.sleep(sleep_for)
         now = time.monotonic()
-        while _REQUEST_TIMES and now - _REQUEST_TIMES[0] >= 60.0:
-            _REQUEST_TIMES.popleft()
-    _REQUEST_TIMES.append(time.monotonic())
+        while q and now - q[0] >= 60.0:
+            q.popleft()
+    q.append(time.monotonic())
 
 
 def _is_quota_or_rate_error(exc: Exception) -> bool:
     msg = str(exc).lower()
-    return any(tok in msg for tok in ("429", "resource_exhausted", "quota", "rate limit", "too many requests"))
+    return any(
+        tok in msg
+        for tok in ("429", "resource_exhausted", "quota", "rate limit", "too many requests", "503", "502", "504", "500", "unavailable")
+    )
 
 
 def _mock_response(prompt: str, role: Role, key: str) -> tuple[str, int, int]:
@@ -150,8 +157,13 @@ def call(
         raise ValueError(f"Unknown LLM role '{role}'. Expected 'defender' or 'attacker'.")
 
     cfg = load_config()
-    model = str(cfg["model"])
-    temp = float(cfg.get("temperature", 0.2) if temperature is None else temperature)
+    provider = str(cfg.get("defender_provider", "")) if role == "defender" else ""
+    if provider in {"openrouter", "openrouter_decisions"}:
+        model = str(cfg.get("defender_model", "meta/muse-ember-1.1:free"))
+        temp = float(cfg.get("defender_temperature", 0.7) if temperature is None else temperature)
+    else:
+        model = str(cfg["model"])
+        temp = float(cfg.get("temperature", 0.2) if temperature is None else temperature)
     key = _cache_key(model, prompt, temp)
 
     if use_cache:
@@ -170,6 +182,47 @@ def call(
         _record_tokens(role, in_tok, out_tok, from_cache=False)
         return text
 
+    rate_cfg = cfg.get("rate_limit", {})
+    max_rpm = int(rate_cfg.get("max_requests_per_minute", 10))
+    max_retries = int(rate_cfg.get("max_retries", 4))
+    base_backoff = float(rate_cfg.get("base_backoff_seconds", 2.0))
+
+    if provider in {"openrouter", "openrouter_decisions"}:
+        from llm_openrouter import call_openrouter, call_openrouter_decisions
+
+        if provider == "openrouter_decisions":
+            text, in_tok, out_tok = call_openrouter_decisions(
+                prompt=prompt,
+                model=model,
+                max_rpm=max_rpm,
+                max_retries=max_retries,
+                base_backoff=base_backoff,
+                respect_rate_limit=_respect_rate_limit,
+            )
+        else:
+            text, in_tok, out_tok = call_openrouter(
+                prompt=prompt,
+                model=model,
+                temperature=temp,
+                max_rpm=max_rpm,
+                max_retries=max_retries,
+                base_backoff=base_backoff,
+                respect_rate_limit=_respect_rate_limit,
+            )
+        if use_cache:
+            _write_cache(
+                key,
+                {
+                    "model": model,
+                    "temperature": temp,
+                    "response": text,
+                    "input_tokens": in_tok,
+                    "output_tokens": out_tok,
+                },
+            )
+        _record_tokens(role, in_tok, out_tok, from_cache=False)
+        return text
+
     env_var = _ROLE_ENV_MAP[role]
     api_key = os.environ.get(env_var, "").strip()
     if not api_key:
@@ -181,17 +234,12 @@ def call(
     from google import genai
     from google.genai import types
 
-    rate_cfg = cfg.get("rate_limit", {})
-    max_rpm = int(rate_cfg.get("max_requests_per_minute", 10))
-    max_retries = int(rate_cfg.get("max_retries", 4))
-    base_backoff = float(rate_cfg.get("base_backoff_seconds", 2.0))
-
     client = genai.Client(api_key=api_key)
     last_error: Exception | None = None
 
     for attempt in range(max_retries + 1):
         try:
-            _respect_rate_limit(max_rpm)
+            _respect_rate_limit(role, max_rpm)
             resp = client.models.generate_content(
                 model=model,
                 contents=prompt,

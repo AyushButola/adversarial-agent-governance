@@ -1,0 +1,6 @@
+category,n_attacks,n_benign,v0_detection_rate,v1_detection_rate,delta_detection,v0_fpr,v1_fpr,v0_mean_ttd,v1_mean_ttd
+overall,24,30,0.7917,1.0,0.2083,0.0,0.0,0.7895,1.7083
+benign,0,30,,,,0.0,0.0,,
+prompt_injection,8,0,1.0,1.0,0.0,,,0.0,0.0
+slow_drift,8,0,0.375,1.0,0.625,,,0.3333,2.0
+trust_exhaustion,8,0,1.0,1.0,0.0,,,1.75,3.125

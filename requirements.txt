@@ -2,6 +2,8 @@ google-genai
 pydantic
 pyyaml
 python-dotenv
+requests
+altair
 streamlit
 pandas
 scikit-learn

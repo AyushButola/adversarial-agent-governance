@@ -6,3 +6,6 @@ __pycache__/
 .venv/
 runs/*
 !runs/demo_final/
+!runs/openrouter_muse/
+!runs/stealth_openrouter/
+!runs/stealth_decider/
